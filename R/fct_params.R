@@ -330,14 +330,14 @@ params_classes <- function() {
       - Réservoir : Elargissement de la largeur du chenal en eau sous l'effet d'une retenue
       - Rectiligne : Chenal unique,très faible sinuosité, tracé linéaire, absence de bancs
       - Sinueux : Chenal unique, sinuosité intermédiaire, tracé légèrement courbé, absence de bancs
-      - Méandre passif : Chenal unique, très forte sinuosité, méandres bien développés, berges relativement stable, absence de bancs
+      - Méandre passif : Chenal unique, très forte sinuosité, méandres bien développés, berges relativement stables, absence de bancs
       - Rectiligne à bancs alternés : Chenal unique, faible sinuosité, bancs latéraux alternés
       - Sinueux avec bancs : Chenal unique, sinuosité intermédiaire, présence de bancs
       - Méandre actif : Chenal unique, forte sinuosité, présence de bancs (scroll bars)
       - Divagant : Chenal unique avec divisions locales, abondants bancs latéraux
-      - Iles éparses : Chenal unique avec des divisons locales par des îles végétalisés dispersée
-      - Anastomosé : Cours d'eau à chenaux multiples composé de large et stable îles végétalisées. Nombreux chenaux interconnectés à faible énergie
-      - Anabranche : Cours d'eau à chenaux multiples, présence d'îles végétalisése et de bancs
+      - Iles éparses : Chenal unique avec des divisons locales par des îles végétalisés dispersées
+      - Anastomosé : Cours d'eau à chenaux multiples composé d'îles végétalisées larges et stables. Nombreux chenaux interconnectés à faible énergie
+      - Anabranche : Cours d'eau à chenaux multiples, présence d'îles végétalisées et de bancs
       - Tresse : Cours d'eau à chenaux multiples, chenaux de taille égale séparés par des bancs pas ou peu végétalisés"
     ),
     class_name = c(

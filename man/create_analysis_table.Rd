@@ -4,12 +4,16 @@
 \alias{create_analysis_table}
 \title{Create reactable table for metrics-statistics}
 \usage{
-create_analysis_table(df, vars, scale_name = "")
+create_analysis_table(axis_data, regional_data, vars, scale_name = "selection")
 }
 \arguments{
-\item{df}{metric-statistics dataframe with *_distr-columns}
+\item{axis_data}{the aggregated axis data}
+
+\item{regional_data}{regional data with quantiles}
 
 \item{vars}{metric names to be included in table}
+
+\item{scale_name}{can be either "region" or "selection". Defaults to "selection"}
 
 \item{strahler_sel}{selected Strahler order, default is 0 which represents an aggregate of the whole entity}
 }

@@ -231,121 +231,52 @@ data_get_metrics=function(con,
 }
 
 
-#' Get statistics on network metrics for different levels (france, basin, region)
+#' Get statistics on network metrics for different zones (france, basin, region)
 #'
-#' @param con Connection to Postgresql database.
+#' @param con Connection to PostgreSQL database.
+#' @param level_type_selected Type of geographical level.
+#' @param level_name_selected Name of geographical entity.
+#' @param strahler_selected Strahler order.
 #'
-#' @import dplyr
-#' @importFrom DBI dbGetQuery
-#' @importFrom purrr pmap
-#'
-#' @return Dataframe which contains the statistics for all metrics for different entities: France, Basins, Regions
-data_get_stats_metrics <- function(con) {
+#' @return Dataframe containing statistics for selected entities.
+#' con=db_con(type="dev")
+#' regional_data=dplyr::tbl(con, "regional_stats") |> collect()
+#' data_get_zonal_distr(regional_data)
+data_get_zonal_distr <- function(regional_data,
+                                 level_type_selected = NULL,
+                                 level_name_selected = NULL,
+                                 strahler_selected = NULL) {
+
+  result=regional_data
+  if(length(level_type_selected)>0){
+    result=result |>
+      dplyr::filter(level_type %in% level_type_selected)
+  }
+  if(length(level_type_selected)>0){
+    result=result |>
+      dplyr::filter(level_name %in% level_name_selected)
+  }
+  if(length(strahler_selected)>0){
+    result=result |>
+      dplyr::filter(strahler %in% strahler_selected)
+  }
+  # Construction des distributions (column-list)
   data(metric_info)
-  variables <- metric_info$metric_name
-  query_stats <-
-    paste0(
-      paste(
-        lapply(variables, function(var) {
-          paste0(
-            "  AVG(", var, ") AS ", var, "_avg,\n",
-            "  MIN(", var, ") AS ", var, "_min,\n",
-            "  percentile_cont(0.025) WITHIN GROUP (ORDER BY ", var, ") AS ", var, "_0025,\n",
-            "  percentile_cont(0.25) WITHIN GROUP (ORDER BY ", var, ") AS ", var, "_025,\n",
-            "  percentile_cont(0.5) WITHIN GROUP (ORDER BY ", var, ") AS ", var, "_05,\n",
-            "  percentile_cont(0.75) WITHIN GROUP (ORDER BY ", var, ") AS ", var, "_075,\n",
-            "  percentile_cont(0.975) WITHIN GROUP (ORDER BY ", var, ") AS ", var, "_0975,\n",
-            "  MAX(", var, ") AS ", var, "_max"
-          )
-        }),
-        collapse = ",\n"
-      ),
-      "\nFROM network_metrics_aggregated AS network_metrics\n"
-    )
-
-  # Constructing the SQL query
-  query <- paste0(
-    "SELECT\n",
-    "'France (total)' AS level_type,\n",
-    "'France' AS level_name,\n",
-    "0 AS strahler, \n",
-    query_stats,
-    "WHERE network_metrics.gid_region IS NOT NULL\n",
-
-    "\nUNION ALL\n",
-
-    "SELECT\n",
-    "'France' AS level_type,\n",
-    "'France' AS level_name,\n",
-    "network_metrics.strahler AS strahler,\n",
-    query_stats,
-    "WHERE network_metrics.gid_region IS NOT NULL\n",
-    "GROUP BY network_metrics.strahler\n",
-
-    "\nUNION ALL\n",
-
-    # Basins
-    "SELECT\n",
-    "'Basin (total)' AS level_type,\n",
-    "region_hydrographique.cdbh AS level_name,\n",
-    "0 AS strahler,\n",
-    query_stats,
-    "LEFT JOIN region_hydrographique ON region_hydrographique.gid = network_metrics.gid_region\n",
-    "WHERE network_metrics.gid_region IS NOT NULL\n",
-    "GROUP BY region_hydrographique.cdbh\n",
-
-    "\nUNION ALL\n",
-
-    "SELECT\n",
-    "'Basin' AS level_type,\n",
-    "region_hydrographique.cdbh AS level_name,\n",
-    "network_metrics.strahler AS strahler,\n",
-    query_stats,
-    "LEFT JOIN region_hydrographique ON region_hydrographique.gid = network_metrics.gid_region\n",
-    "WHERE network_metrics.gid_region IS NOT NULL\n",
-    "GROUP BY region_hydrographique.cdbh, network_metrics.strahler\n",
-
-    "\nUNION ALL\n",
-
-    # Regions
-    "SELECT\n",
-    "'Région (total)' AS level_type,\n",
-    "CAST(network_metrics.gid_region as varchar(10)) AS level_name,\n",
-    "0 AS strahler,\n",
-    query_stats,
-    "LEFT JOIN region_hydrographique ON region_hydrographique.gid = network_metrics.gid_region\n",
-    "WHERE network_metrics.gid_region IS NOT NULL\n",
-    "GROUP BY network_metrics.gid_region\n",
-
-    "\nUNION ALL\n",
-
-    "SELECT\n",
-    "'Région' AS level_type,\n",
-    "CAST(network_metrics.gid_region as varchar(10)) AS level_name,\n",
-    "network_metrics.strahler AS strahler,\n",
-    query_stats,
-    "LEFT JOIN region_hydrographique ON region_hydrographique.gid = network_metrics.gid_region\n",
-    "WHERE network_metrics.gid_region IS NOT NULL\n",
-    "GROUP BY network_metrics.gid_region, network_metrics.strahler"
-  )
-
-  suffixes <- c("_min", "_0025", "_025", "_05", "_075", "_0975", "_max")
-
-  data <- DBI::dbGetQuery(conn = con, statement = query) %>%
-    na.omit() %>%
-    mutate(across(ends_with("_avg"),
-                  .fns = list(distr = function(x) {
-                    suffix_base <- sub("_avg$", "", cur_column())
-                    suffix_cols <- paste0(suffix_base, suffixes)
-                    pmap(select(cur_data(), all_of(suffix_cols)), ~ as.numeric(round(c(...), 2)))  # Strip names and return as numeric
-                  }),
-                  .names = "{.col}_distr")) %>%
-    rename_with(~ sub("_avg_distr$", "_distr", .), ends_with("_avg_distr")) %>%
-    mutate(across(ends_with("_avg"), ~ round(., 2)))
-
-  return(data)
+  suffixes <- c("_min", "_025", "_25", "_50", "_75", "_975", "_max")
+  new_result <- result |>
+    dplyr::select(level_type, level_name, strahler)
+  for (i in 1:nrow(metric_info)) {
+      var <- metric_info$metric_name[i]
+      # Distribution : une liste de 7 valeurs par ligne
+      distr <- lapply(1:nrow(result),
+                      function(j){round(as.numeric(result[j, paste0(var, suffixes)]),2)
+      })
+      # Ajout des deux colonnes avg et distr
+      new_result[[paste0(var, "_avg")]] <- round(result[[paste0(var, "_avg")]],2)
+      new_result[[paste0(var, "_distr")]] <- distr
+  }
+  return(new_result)
 }
-
 
 #' Get statistics on classes distributions for different levels (france, basin, region) and a specified class
 #'
@@ -800,173 +731,37 @@ data_get_levels_names <- function(con) {
 #'
 #' @export
 #' @examples
-#' con=db_con()
+#' con=db_con(type="dev")
 #' data_get_axis_dgos(2000788975, aggregated=TRUE, con)
+#' data_get_axis_dgos(2000788975, aggregated=FALSE, con)
 data_get_axis_dgos <- function(selected_axis_id, aggregated=FALSE, con) {
   data(metric_info)
   if (!is.null(selected_axis_id)) {
-    if(aggregated==FALSE){
-      sql <- paste0("SELECT network_metrics.fid, gid_region, axis, ids, measure, toponyme, strahler, geom,",
-                    paste(metric_info$metric_name,collapse=", "), ", style AS class_style, ",
-                    "-- Strahler Classification
-        CASE
-          WHEN strahler IS NULL THEN 'unvalid'
-          WHEN strahler = 1 THEN '1'
-          WHEN strahler = 2 THEN '2'
-          WHEN strahler = 3 THEN '3'
-          WHEN strahler = 4 THEN '4'
-          WHEN strahler = 5 THEN '5'
-          WHEN strahler = 6 THEN '6'
-          ELSE 'unvalid'
-        END AS class_strahler,
-
-        -- Topography Classification
-        CASE
-          WHEN talweg_elevation_min IS NULL OR talweg_slope IS NULL THEN 'unvalid'
-          WHEN talweg_elevation_min >= 1000 AND talweg_slope >= 0.05 THEN 'Pentes de montagne'
-          WHEN talweg_elevation_min >= 1000 AND talweg_slope < 0.05 THEN 'Plaines de montagne'
-          WHEN talweg_elevation_min >= 300 AND talweg_slope >= 0.05 THEN 'Pentes de moyenne altitude'
-          WHEN talweg_elevation_min >= 300 AND talweg_slope < 0.05 THEN 'Plaines de moyenne altitude'
-          WHEN talweg_elevation_min >= -50 AND talweg_slope >= 0.05 THEN 'Pentes de basse altitude'
-          WHEN talweg_elevation_min >= -50 AND talweg_slope < 0.05 THEN 'Plaines de basse altitude'
-          ELSE 'unvalid'
-        END AS class_topographie,
-
-        -- Dominant Land Use Classification
-        CASE
-          WHEN forest_pc IS NULL OR grassland_pc IS NULL OR natural_open_pc IS NULL OR crops_pc IS NULL OR built_environment_pc IS NULL THEN 'unvalid'
-          WHEN forest_pc >= GREATEST(forest_pc, grassland_pc + natural_open_pc, crops_pc, built_environment_pc) THEN 'Forêt'
-          WHEN grassland_pc + natural_open_pc >= GREATEST(forest_pc, grassland_pc + natural_open_pc, crops_pc, built_environment_pc) THEN 'Prairies et sols nus'
-          WHEN crops_pc >= GREATEST(forest_pc, grassland_pc + natural_open_pc, crops_pc, built_environment_pc) THEN 'Cultures'
-          WHEN built_environment_pc >= GREATEST(forest_pc, grassland_pc + natural_open_pc, crops_pc, built_environment_pc) THEN 'Espace construit'
-          ELSE 'unvalid'
-        END AS class_lu_dominante,
-
-        -- Urban Land Use Classification
-        CASE
-          WHEN built_environment_pc IS NULL THEN 'unvalid'
-          WHEN built_environment_pc >= 70 THEN 'Fortement urbanisé'
-          WHEN built_environment_pc >= 40 THEN 'Urbanisé'
-          WHEN built_environment_pc >= 10 THEN 'Modérément urbanisé'
-          WHEN built_environment_pc >= 0 THEN 'Presque pas/Pas urbanisé'
-          ELSE 'unvalid'
-        END AS class_urban,
-
-        -- Agricultural Land Use Classification
-        CASE
-          WHEN crops_pc IS NULL THEN 'unvalid'
-          WHEN crops_pc >= 70 THEN 'Très Forte'
-          WHEN crops_pc >= 40 THEN 'Forte'
-          WHEN crops_pc >= 10 THEN 'Modérée'
-          WHEN crops_pc >= 0 THEN 'Basse/Absente'
-          ELSE 'unvalid'
-        END AS class_agriculture,
-
-        -- Natural Land Use Classification
-        CASE
-          WHEN natural_open_pc IS NULL OR forest_pc IS NULL OR grassland_pc IS NULL THEN 'unvalid'
-          WHEN (natural_open_pc + forest_pc + grassland_pc) >= 70 THEN 'Très forte'
-          WHEN (natural_open_pc + forest_pc + grassland_pc) >= 40 THEN 'Forte'
-          WHEN (natural_open_pc + forest_pc + grassland_pc) >= 10 THEN 'Modérée'
-          WHEN (natural_open_pc + forest_pc + grassland_pc) >= 0 THEN 'Presque pas/Pas naturelle'
-          ELSE 'unvalid'
-        END AS class_nature,
-
-        -- Gravel Bars Classification
-        CASE
-          WHEN gravel_bars IS NULL OR water_channel IS NULL THEN 'unvalid'
-          WHEN (gravel_bars / NULLIF(water_channel + gravel_bars, 0)) >= 0.5 THEN 'Fréquents'
-          WHEN (gravel_bars / NULLIF(water_channel + gravel_bars, 0)) > 0 THEN 'Occasionnels'
-          WHEN (gravel_bars / NULLIF(water_channel + gravel_bars, 0)) = 0 THEN 'Absents'
-          ELSE 'unvalid'
-        END AS class_gravel,
-
-        -- Confinement Classification
-        CASE
-          WHEN idx_confinement IS NULL THEN 'unvalid'
-          WHEN idx_confinement >= 0.7 THEN 'Peu confiné'
-          WHEN idx_confinement >= 0.4 THEN 'Modérément confiné'
-          WHEN idx_confinement >= 0.1 THEN 'Confiné'
-          WHEN idx_confinement >= 0 THEN 'Très confiné'
-          ELSE 'unvalid'
-        END AS class_confinement,
-
-        -- Habitat Classification
-        CASE
-          WHEN riparian_corridor_pc IS NULL OR semi_natural_pc IS NULL THEN 'unvalid'
-          WHEN (riparian_corridor_pc + semi_natural_pc) >= 70 THEN 'Élevée'
-          WHEN (riparian_corridor_pc + semi_natural_pc) >= 40 THEN 'Bonne'
-          WHEN (riparian_corridor_pc + semi_natural_pc) >= 10 THEN 'Moyenne'
-          WHEN (riparian_corridor_pc + semi_natural_pc) >= 0 THEN 'Faible/Absente'
-          ELSE 'unvalid'
-        END AS class_habitat
-      FROM network_metrics
-      WHERE  axis = ?selected_axis_id")
-    }
-    if(aggregated==TRUE){
-      sql <- paste0("SELECT fid, axis, ids, minmeasure, maxmeasure, toponyme, strahler, gid_region, geom,",
+      sql <- paste0("SELECT fid, axis, ids, minmeasure, maxmeasure, toponyme, strahler, gid_region, geom,\n",
                     paste(metric_info$metric_name,collapse=", "),
-                    ", class_strahler, class_topographie, class_lu_dominante, class_urban,
-                     class_agriculture, class_nature, class_gravel, class_confinement, class_habitat, class_style
-                    FROM network_metrics_aggregated AS network_metrics
-                    WHERE  axis = ?selected_axis_id")
-    }
+                    ", \nclass_strahler, class_topographie, class_lu_dominante, class_urban,
+                     class_agriculture, class_nature, class_gravel, class_confinement, class_habitat, class_style")
+      if(aggregated==TRUE){sql_from_table="\nFROM network_metrics_aggregated AS network_metrics"}
+      if(aggregated==FALSE){sql_from_table=", measure \nFROM network_metrics"}
+      sql <- paste0(sql, sql_from_table,
+                    "\nWHERE axis= ?selected_axis_id")
     query <- sqlInterpolate(con, sql, selected_axis_id = selected_axis_id)
-
     data <- sf::st_read(dsn = con, query = query)
-
-    if(aggregated==TRUE){
-      data= data %>%
-        # mutate(maxmeasure=case_when(ids<max(ids)~lead(minmeasure,1),
-        #                             TRUE~maxmeasure)) %>%
-        tidyr::pivot_longer(cols=minmeasure:maxmeasure, names_to="measure_type",values_to="measure") %>%
-        dplyr::arrange(ids,measure) %>%
-        mutate(class_agriculture=case_when(class_agriculture=="Impact agricole modéré" ~ "Modérée",
-                                           class_agriculture=="Impact agricole élevé" ~ "Forte",
-                                           class_agriculture=="Forte impact agricole" ~ "Très Forte",
-                                           class_agriculture=="Presque pas/pas d'impact agricole"~"Basse/Absente",
-                                           TRUE~class_agriculture),
-               class_urban=case_when(class_urban=="Presque pas/pas urbanisé"~"Presque pas/Pas urbanisé",
-                                     class_urban=="modérément urbanisé"~"Modérément urbanisé",
-                                     class_urban=="urbanisé"~"Urbanisé",
-                                     class_urban=="fortement urbanisé"~"Fortement urbanisé",
-                                     TRUE~class_urban),
-               class_nature=case_when(class_nature=="Presque pas/pas naturelle"~"Presque pas/Pas naturelle",
-                                      class_nature=="Utilisation naturelle modérée"~"Modérée",
-                                      class_nature=="Forte utilisation naturelle"~"Forte",
-                                      class_nature=="Très forte utilisation naturelle"~"Très forte",
-                                      TRUE~class_nature),
-               class_gravel=case_when(class_gravel=="abundant"~"Fréquents",
-                                      class_gravel=="moyennement présente"~"Occasionnels",
-                                      class_gravel=="absent"~"Absents",
-                                      TRUE~class_gravel),
-               class_confinement=case_when(class_confinement=="confiné"~"Confiné",
-                                           class_confinement=="très confiné"~"Très confiné",
-                                           class_confinement=="modérement espace"~"Modérément confiné",
-                                           class_confinement=="espace abondant"~"Peu confiné",
-                                           TRUE~class_confinement),
-               class_habitat=case_when(class_habitat=="très bien connecté"~"Elevée",
-                                       class_habitat=="bien connecté"~"Bonne",
-                                       class_habitat=="moyen connecté"~"Moyenne",
-                                       class_habitat=="faible / absente"~"Faible/Absente",
-                                       TRUE~class_habitat)
-        )
-
-    }else{
-      data= data %>%
-        arrange(measure)
-    }
+    if(aggregated==FALSE){data=data %>%  dplyr::arrange(measure)}
     query_region <- "SELECT * FROM region_hydrographique"
     region_hydrographique <- sf::st_read(dsn = db_con(), query = query_region) |>
-      mutate(id_bassin=cdbh,
+      dplyr::mutate(id_bassin=cdbh,
              id_region=gid) |>
       sf::st_drop_geometry()
 
-    data=data |> left_join(region_hydrographique, by=c("gid_region"="id_region"))
+    data=data |>
+      dplyr::mutate(gid_region=as.character(gid_region))|>
+      dplyr::left_join(region_hydrographique |>
+                         dplyr::mutate(id_region=as.character(id_region)),
+                       by=c("gid_region"="id_region"))
   } else { # if axis is null
     data <- NULL
   }
-
   return(data)
 }
 
@@ -1015,31 +810,31 @@ data_get_axis_dgos_from_region <- function(selected_region_id, con) {
 
 #' Get Network Metrics Data for a Specific Basin
 #'
-#' This function retrieves data about network metrics for a specific basin based on its ID.
-#' @param selected_basin_id The ID of the selected basin.
-#' @param con Connection to Postgresql database.
-#' @return A sf data frame containing information about network metrics for the specified basin.
-#' @examples
-#' con <- db_con()
-#' network_metrics_data <- data_get_axis_dgos_from_basin(selected_basin_id = 33, con = con)
-#' DBI::dbDisconnect(con)
-#' @importFrom sf st_read
-#' @importFrom dplyr arrange
-#' @importFrom DBI sqlInterpolate
-#' @export
-data_get_axis_dgos_from_basin <- function(selected_basin_id, con) {
-  query_region <- "SELECT * FROM region_hydrographique"
-  region_hydrographique <- sf::st_read(dsn = con, query = query_region) |>
-    mutate(id_bassin=cdbh,
-           id_region=gid) |>
-    sf::st_drop_geometry()
-  regions=region_hydrographique |>
-    dplyr::filter(id_bassin==selected_basin_id) |>
-    pull(id_region)
-  data=regions |>
-    purrr::map_df(.f=data_get_axis_dgos_from_region, con=con)
-  return(data)
-}
+#' #' This function retrieves data about network metrics for a specific basin based on its ID.
+#' #' @param selected_basin_id The ID of the selected basin.
+#' #' @param con Connection to Postgresql database.
+#' #' @return A sf data frame containing information about network metrics for the specified basin.
+#' #' @examples
+#' #' con <- db_con()
+#' #' network_metrics_data <- data_get_axis_dgos_from_basin(selected_basin_id = 33, con = con)
+#' #' DBI::dbDisconnect(con)
+#' #' @importFrom sf st_read
+#' #' @importFrom dplyr arrange
+#' #' @importFrom DBI sqlInterpolate
+#' #' @export
+#' data_get_axis_dgos_from_basin <- function(selected_basin_id, con) {
+#'   query_region <- "SELECT * FROM region_hydrographique"
+#'   region_hydrographique <- sf::st_read(dsn = con, query = query_region) |>
+#'     mutate(id_bassin=cdbh,
+#'            id_region=gid) |>
+#'     sf::st_drop_geometry()
+#'   regions=region_hydrographique |>
+#'     dplyr::filter(id_bassin==selected_basin_id) |>
+#'     pull(id_region)
+#'   data=regions |>
+#'     purrr::map_df(.f=data_get_axis_dgos_from_region, con=con)
+#'   return(data)
+#' }
 #' Get the start and end coordinates of a spatial object's axis
 #'
 #' This function takes a spatial object with a LINESTRING geometry and returns

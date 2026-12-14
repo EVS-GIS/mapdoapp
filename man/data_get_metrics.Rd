@@ -6,7 +6,7 @@
 \usage{
 data_get_metrics(
   con,
-  data_pool = "bassin",
+  data_pool = "région",
   filter_by_basin_id = NULL,
   filter_by_region_id = NULL,
   axis_id = NULL

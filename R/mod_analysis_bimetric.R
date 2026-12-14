@@ -165,7 +165,6 @@ mod_analysis_bimetric_server <- function(id, con, r_val, globals){
     })
     # create plot
     observeEvent(input$create_plot, {
-        print("in observeEvent")
         # data=data_get_metrics(con,
         #                       data_pool=input$data_pool,
         #                       filter_by_basin_id=r_val$basin_id,

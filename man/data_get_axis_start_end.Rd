@@ -2,7 +2,7 @@
 % Please edit documentation in R/fct_data.R
 \name{data_get_axis_start_end}
 \alias{data_get_axis_start_end}
-\title{Get the start and end coordinates of a spatial object's axis}
+\title{Get Network Metrics Data for a Specific Basin}
 \usage{
 data_get_axis_start_end(selected_axis_id, con)
 }
@@ -16,6 +16,34 @@ A data frame with two rows, where the first row contains the start
         coordinates (x and y) and the second row contains the end coordinates (x and y).
 }
 \description{
+#' This function retrieves data about network metrics for a specific basin based on its ID.
+#' @param selected_basin_id The ID of the selected basin.
+#' @param con Connection to Postgresql database.
+#' @return A sf data frame containing information about network metrics for the specified basin.
+#' @examples
+#' con <- db_con()
+#' network_metrics_data <- data_get_axis_dgos_from_basin(selected_basin_id = 33, con = con)
+#' DBI::dbDisconnect(con)
+#' @importFrom sf st_read
+#' @importFrom dplyr arrange
+#' @importFrom DBI sqlInterpolate
+#' @export
+data_get_axis_dgos_from_basin <- function(selected_basin_id, con) {
+  query_region <- "SELECT * FROM region_hydrographique"
+  region_hydrographique <- sf::st_read(dsn = con, query = query_region) |>
+    mutate(id_bassin=cdbh,
+           id_region=gid) |>
+    sf::st_drop_geometry()
+  regions=region_hydrographique |>
+    dplyr::filter(id_bassin==selected_basin_id) |>
+    pull(id_region)
+  data=regions |>
+    purrr::map_df(.f=data_get_axis_dgos_from_region, con=con)
+  return(data)
+}
+Get the start and end coordinates of a spatial object's axis
+}
+\details{
 This function takes a spatial object with a LINESTRING geometry and returns
 a data frame containing the start and end coordinates of the axis.
 }

@@ -7,7 +7,7 @@
 analysis_plot_classes_distr(df)
 }
 \arguments{
-\item{df}{A dataframe prepared by the `prepare_selact_data_for_plot` or `prepare_regions_data_for_plot` functions,
+\item{df}{A dataframe prepared by the `prepare_zonal_data` function,
 containing the processed data ready for plotting.}
 }
 \value{

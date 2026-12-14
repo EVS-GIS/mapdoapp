@@ -154,11 +154,13 @@ mod_expl_classes_manual_server <- function(id, con, r_val, globals){
           q_0025 =
             globals$metric_stats() %>%
             dplyr::filter(level_type == "France (total)") %>%
-            dplyr::pull(paste0(globals$metric_choices[[1]], "_0025")),
+            dplyr::pull(paste0(globals$metric_choices[[1]],"_distr")) |>
+            dplyr::pull("q025"),
           q_0975 =
             globals$metric_stats() %>%
             dplyr::filter(level_type == "France (total)") %>%
-            dplyr::pull(paste0(globals$metric_choices[[1]], "_0975"))  ,
+            dplyr::pull(paste0(globals$metric_choices[[1]],"_distr")) |>
+            dplyr::pull("q975"),
           no_classes = 4,
           quantile = 95
         )

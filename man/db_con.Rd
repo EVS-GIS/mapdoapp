@@ -4,7 +4,10 @@
 \alias{db_con}
 \title{Connection to postgresql database}
 \usage{
-db_con()
+db_con(type = "prod")
+}
+\arguments{
+\item{whether}{to connect to the dev or prod database. Defaults to "prod".}
 }
 \value{
 connection

@@ -31,6 +31,5 @@ wms_params <- params_wms()$inondation
 
 # Generate and display the legend for the WMS layer overlay
 legend <- map_legend_wms_overlayer(wms_params)
-print(legend)
 
 }

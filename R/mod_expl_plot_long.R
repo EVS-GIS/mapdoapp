@@ -495,7 +495,6 @@ mod_expl_plot_long_server <- function(id, r_val, globals){
 
       # classes
       if (!is.null(r_val_local$shapes_background)) {
-        print("pouet")
         shapes_list <- c(shapes_list, r_val_local$shapes_background)
       }
 
@@ -514,7 +513,6 @@ mod_expl_plot_long_server <- function(id, r_val, globals){
       req(input$profile_first_metric)
 
       if (!is.null(combined_shapes())) {
-        print("gwek")
         # update profile with changed shapes
         plotlyProxy("long_profile") %>%
           plotlyProxyInvoke("relayout", list(shapes = combined_shapes()))

@@ -18,7 +18,8 @@ app_server <- function(input, output, session) {
   track_session(session = session)
 
   ### DB connection ####
-  con <- db_con()
+  print("connection BD dev!!")
+  con <- db_con(type="dev")
 
   ### WAITER SCREEN ####
 
@@ -93,6 +94,9 @@ app_server <- function(input, output, session) {
   globals$metric_choices = mapdoapp::params_get_metric_choices()
   # load regions sf data
   globals$regions = data_get_regions(con, opacity = list(clickable = 0.01, not_clickable = 0.10))
+
+  globals$regional_data=dplyr::tbl(con,"regional_stats") |>
+    dplyr::collect()
   waitress$inc(step_progress)  # Increment progress 2
   Sys.sleep(.3)
   print(2)
@@ -159,12 +163,11 @@ app_server <- function(input, output, session) {
   waitress$inc(step_progress)  # Increment progress 8
   Sys.sleep(.3)
   print(8)
-  #### Metric stats caching ####
   globals$metric_stats <- reactive({
-    data_get_stats_metrics(con)
+    data_get_zonal_distr(globals$regional_data)
   }) %>%
     bindCache(globals$regions_gids_key)
-  waitress$inc(step_progress)  # Increment progress 9
+  waitress$inc(step_progress)  # Increment progress 9global
   Sys.sleep(.3)
 
   #### Axis data caching ####
@@ -173,7 +176,13 @@ app_server <- function(input, output, session) {
     data_get_axis_dgos(selected_axis_id = r_val$axis_id, aggregated=aggregated, con)
   }) %>%
     bindCache(c(r_val$axis_id, globals$regions_gids_key, r_val$aggregated))
-  print(9)
+  print('9a')
+  globals$summary_axis_data <- reactive({
+    data_get_axis_dgos(selected_axis_id = r_val$axis_id, aggregated=FALSE, con) |>
+      summary_axis_data()
+  }) %>%
+    bindCache(c(r_val$axis_id, globals$regions_gids_key, r_val$aggregated))
+  print('9b')
   #### Classes stats caching ####
   globals$classes_stats <- reactive({
     if (!is.null(r_val$classes_proposed_selected)) {
@@ -184,6 +193,7 @@ app_server <- function(input, output, session) {
   }) %>%
     bindCache(globals$regions_gids_key, r_val$classes_proposed_selected)
   print(10)
+  ####
   # navbarPage identifier
   observeEvent(input$navbarPage, {
     r_val$tab_page = input$navbarPage

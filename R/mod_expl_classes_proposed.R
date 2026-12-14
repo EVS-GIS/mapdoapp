@@ -86,9 +86,6 @@ mod_expl_classes_proposed_server <- function(id, r_val, globals){
           assign_classes_proposed(proposed_class = globals$classes_proposed[r_val$classes_proposed_selected,]$class_name,
                                   colors_df = globals$classes_proposed_colors)
         class_name=globals$classes_proposed[r_val$classes_proposed_selected,]$class_name
-        print(class_name)
-        print(r_val$axis_data_classified[[class_name]] %>% unique())
-        print(r_val$axis_data_classified$color %>% unique())
       }
 
       # reload of the tooltip_label for the axis dgo

@@ -17,15 +17,22 @@
 #' @return A prepared dataframe with class distribution percentages and color mappings for plotting.
 #' @examples
 #' \dontrun{
-#' df <- prepare_selact_data_for_plot(data = classified_data, basin_id = 3, region_id = 1)
+#' df <- prepare_zonal_barplot(data = classified_data, basin_id = 3, region_id = 1)
 #' }
 #' @export
-prepare_selact_data_for_plot <- function(data,
-                                         classification_type = "classes",
-                                         manual_classes_table = NULL,
-                                         basin_id = NULL,
-                                         region_id = NULL, strahler = 0, region_names = NULL,
-                                         axis_data = NULL) {
+#' @examples
+#' con=db_con(type="dev")
+#' data=dplyr::tbl(con,"regional_stats")
+#' prepare_zonal_barplot(data)
+#'
+prepare_zonal_barplot <- function(data,
+                               classification_type = "classes",
+                               manual_classes_table = NULL,
+                               basin_id = NULL,
+                               region_id = NULL,
+                               strahler = 0,
+                               region_names = NULL,
+                               axis_data = NULL) {
 
 
   # create filter to select scales ------------------------------------------
@@ -36,7 +43,6 @@ prepare_selact_data_for_plot <- function(data,
                 paste0("Basin (total)_", basin_id, "_", strahler),
                 paste0("Basin_", basin_id, "_", strahler))
   }
-
   # France-Basin-Region scale stats
   else if (!is.null(basin_id) & !is.null(region_id) & is.null(axis_data)) {
     filter <- c(paste0("France (total)_France_", strahler),
@@ -46,10 +52,8 @@ prepare_selact_data_for_plot <- function(data,
                 paste0("Région (total)_", region_id, "_", strahler),
                 paste0("Région_", region_id, "_", strahler))
   }
-
   # France-Basin-Region-Axis scale stats
   else if (!is.null(basin_id) & !is.null(region_id) & !is.null(axis_data)) {
-
     filter <- c(paste0("France (total)_France_", strahler),
                 paste0("France_France_", strahler),
                 paste0("Basin (total)_", basin_id, "_", strahler),
@@ -57,29 +61,24 @@ prepare_selact_data_for_plot <- function(data,
                 paste0("Région (total)_", region_id, "_", strahler),
                 paste0("Région_", region_id, "_", strahler),
                 "Axe")
-
     axis_data <- axis_data %>%
       filter(class_name != "unvalid") %>%
       count(class_name) %>%
       mutate(share = round((n / sum(n) * 100), 2)) %>%
       ungroup() %>%
       rename(class_count = n)
-
     # create axis stats
     if (classification_type == "classes") {
       axis_data <- axis_data %>%
         rowwise() %>%
         mutate(scale = "Axe", color = get_color_by_class(class_name, colors_list = params_classes_colors()))
     }
-
     else if(classification_type == "manual") {
       axis_data <- axis_data %>%
         rowwise() %>%
         mutate(scale = "Axe", color = manual_classes_table %>% filter(class == class_name) %>% pull(color))
     }
-
   }
-
   # default and only France-scale stats
   else {
     filter <- c("France (total)_France_0",
@@ -239,23 +238,13 @@ prepare_regions_data_for_plot <- function(data,
     ))
 }
 
-
-
-
-
-
-
-
-
-
-
 #' Create interactive stacked bar plots of class distribution for various scales
 #'
 #' This function generates an interactive stacked bar plot showing the class distribution
 #' for various scales (France, Basin, Region, and Axis). The plot is colored based on class names,
 #' and the distribution is shown as percentages.
 #'
-#' @param df A dataframe prepared by the `prepare_selact_data_for_plot` or `prepare_regions_data_for_plot` functions,
+#' @param df A dataframe prepared by the `prepare_zonal_data` function,
 #' containing the processed data ready for plotting.
 #'
 #' @importFrom plotly plot_ly layout

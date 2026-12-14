@@ -457,7 +457,6 @@ map_legend_metric <- function(sld_body, wms_params){
 #'
 #' # Generate and display the legend for the WMS layer overlay
 #' legend <- map_legend_wms_overlayer(wms_params)
-#' print(legend)
 #'
 #' @export
 map_legend_wms_overlayer <- function(wms_params){
